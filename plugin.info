@@ -1,0 +1,18 @@
+{
+    "title": "$:/plugins/rimir/streams-extras",
+    "description": "UX extensions for the sq/streams plugin — Copy/Paste cascade in the contextmenu",
+    "name": "streams extras",
+    "author": "rimir",
+    "version": "0.1.0",
+    "core-version": ">=5.4.0",
+    "source": "https://github.com/rimir-cc/tw-streams-extras",
+    "plugin-type": "plugin",
+    "plugin-priority": 2,
+    "dependents": [],
+    "soft-dependents": [
+        "$:/plugins/sq/streams",
+        "$:/plugins/rimir/doc-template",
+        "$:/plugins/rimir/theme"
+    ],
+    "list": "readme documentation settings changelog license"
+}

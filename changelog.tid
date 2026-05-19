@@ -1,0 +1,7 @@
+title: $:/plugins/rimir/streams-extras/changelog
+type: text/vnd.tiddlywiki
+
+! Changelog
+
+|!Version |!Date |!Changes |
+|0.1.0 |2026-05-19 |''Initial release.'' Spun out of `rimir/mindmap` 0.2.32 — the contextmenu Copy/Paste cascade has no real relationship to mindmap and belonged in its own plugin. Same functional surface as the mindmap 0.2.32 build: shadow override of `$:/plugins/sq/streams/contextmenu/contextmenu-template` adds cascading ''`Copy ▸`'' (Structure / TW-List / MD-List / HTML-List) and ''`Paste ▸`'' (Structure / Text-List) entries with `tc-popup-keep` wrappers so the cascade-trigger clicks don't dismiss the popup. Override of `oncontext-menu-actions` (via `$:/tags/streams/user-actionmacros`) clears the cascade-mode field on each fresh right-click. Four JS action widgets (`$action-streams-copy-*`, `$action-streams-paste-*`) implement the serialize / render / parse / create logic. Pasted nodes carry an `orig-tiddler` lineage stamp (omitted for clipboard pastes). `plugin-priority: 2` so this override wins precedence over the priority-1 streams plugin in TW's `unpackPluginTiddlers` iteration. Tiddler titles renamespaced to `$:/plugins/rimir/streams-extras/*` (state tiddler at `$:/state/rimir/streams-extras/clipboard/structure` was already in this namespace and didn't move). |
