@@ -32,6 +32,13 @@ helper. All operate on stream-node tiddlers (fields `parent`, `stream-list`,
       HTML (`<ul><li>`), parses to a tree, creates new child nodes under
       `node` (the parsed root's children become target's new children).
 
+  * $action-streams-flatten-inplace
+      attrs: node, format ("tw" | "md" | "html", default "tw")
+      Destructive: renders the subtree of `node` as a flat outline,
+      appends to `node`'s text (after any existing text), clears the
+      stream-list/stream-type fields, flips note-type=streams→text,
+      then deletes every descendant node tiddler.
+
 Title generation uses `wiki.generateNewTitle(<target>/node-<ts>)` with the
 node inserted BEFORE recursing into its descendants so subsequent
 generateNewTitle calls see it as taken (otherwise siblings would collide).
@@ -70,25 +77,6 @@ generateNewTitle calls see it as taken (otherwise siblings would collide).
         return (s || "").replace(/\r?\n+/g, " ").trim();
     }
 
-    function renderTW(node) {
-        var out = [];
-        (function walk(n, depth) {
-            out.push(new Array(depth + 1).join("*") + " " + oneLine(n.text));
-            n.children.forEach(function (c) { walk(c, depth + 1); });
-        })(node, 1);
-        return out.join("\n");
-    }
-
-    function renderMD(node) {
-        var out = [];
-        (function walk(n, depth) {
-            var indent = new Array(depth * 2 + 1).join(" ");
-            out.push(indent + "- " + oneLine(n.text));
-            n.children.forEach(function (c) { walk(c, depth + 1); });
-        })(node, 0);
-        return out.join("\n");
-    }
-
     function escHTML(s) {
         return (s || "")
             .replace(/&/g, "&amp;")
@@ -96,19 +84,46 @@ generateNewTitle calls see it as taken (otherwise siblings would collide).
             .replace(/>/g, "&gt;");
     }
 
-    function renderHTML(node) {
-        function walk(n, indent) {
-            var pad = new Array(indent + 1).join("  ");
-            var html = pad + "<li>" + escHTML(oneLine(n.text));
-            if (n.children.length) {
-                html += "\n" + pad + "  <ul>\n";
-                n.children.forEach(function (c) { html += walk(c, indent + 2) + "\n"; });
-                html += pad + "  </ul>\n" + pad;
-            }
-            html += "</li>";
-            return html;
+    function walkTW(n, depth, out) {
+        out.push(new Array(depth + 1).join("*") + " " + oneLine(n.text));
+        n.children.forEach(function (c) { walkTW(c, depth + 1, out); });
+    }
+
+    function walkMD(n, depth, out) {
+        var indent = new Array(depth * 2 + 1).join(" ");
+        out.push(indent + "- " + oneLine(n.text));
+        n.children.forEach(function (c) { walkMD(c, depth + 1, out); });
+    }
+
+    function walkHTML(n, indent) {
+        var pad = new Array(indent + 1).join("  ");
+        var html = pad + "<li>" + escHTML(oneLine(n.text));
+        if (n.children.length) {
+            html += "\n" + pad + "  <ul>\n";
+            n.children.forEach(function (c) { html += walkHTML(c, indent + 2) + "\n"; });
+            html += pad + "  </ul>\n" + pad;
         }
-        return "<ul>\n" + walk(node, 1) + "\n</ul>";
+        html += "</li>";
+        return html;
+    }
+
+    function renderTW(node) { var out = []; walkTW(node, 1, out); return out.join("\n"); }
+    function renderMD(node) { var out = []; walkMD(node, 0, out); return out.join("\n"); }
+    function renderHTML(node) { return "<ul>\n" + walkHTML(node, 1) + "\n</ul>"; }
+
+    // Renders the descendants of `rootNode` (not the root itself) as a flat
+    // outline. Reuses the same walkers as the full-tree renderers.
+    function renderChildrenFlat(rootNode, format) {
+        if (format === "html") {
+            if (!rootNode.children.length) { return ""; }
+            var inner = rootNode.children.map(function (c) { return walkHTML(c, 1); }).join("\n");
+            return "<ul>\n" + inner + "\n</ul>";
+        }
+        var out = [];
+        var walker = (format === "md") ? walkMD : walkTW;
+        var startDepth = (format === "md") ? 0 : 1;
+        rootNode.children.forEach(function (c) { walker(c, startDepth, out); });
+        return out.join("\n");
     }
 
     // ---------- Parse list formats ----------
@@ -367,6 +382,51 @@ generateNewTitle calls see it as taken (otherwise siblings would collide).
         try { sub = JSON.parse(json); } catch (e) { return; }
         if (!sub || typeof sub !== "object") { return; }
         pasteAsChild(this.wiki, this.attr_node, sub);
+    });
+
+    defineActionWidget("action-streams-flatten-inplace", ["node", "format"], function () {
+        if (!this.attr_node) { return; }
+        var wiki = this.wiki;
+        var root = wiki.getTiddler(this.attr_node);
+        if (!root) { return; }
+        var sub = buildSubtree(wiki, this.attr_node);
+        if (!sub) { return; }
+        var fmt = this.attr_format || "tw";
+        var flatText = renderChildrenFlat(sub, fmt);
+
+        // Walk subtree to collect descendant titles for deletion (excludes root).
+        var toDelete = [];
+        (function collect(n) {
+            n.children.forEach(function (c) { toDelete.push(c.title); collect(c); });
+        })(sub);
+
+        var existingText = (root.fields.text || "").replace(/\s+$/, "");
+        var combinedText;
+        if (existingText && flatText) {
+            combinedText = existingText + "\n\n" + flatText;
+        } else {
+            combinedText = flatText || existingText;
+        }
+
+        // Rebuild fields, dropping stream-list/stream-type. Flip note-type
+        // streams→text so the streams ViewTemplate stops handling the parent.
+        var newFields = {};
+        Object.keys(root.fields).forEach(function (k) {
+            if (k !== "stream-list" && k !== "stream-type") {
+                newFields[k] = root.fields[k];
+            }
+        });
+        newFields.text = combinedText;
+        if (newFields["note-type"] === "streams") {
+            newFields["note-type"] = "text";
+        }
+        newFields.modified = new Date();
+        wiki.addTiddler(new $tw.Tiddler(newFields));
+
+        // Leaf-up delete to avoid dangling stream-list references during the pass.
+        toDelete.reverse().forEach(function (t) {
+            if (wiki.tiddlerExists(t)) { wiki.deleteTiddler(t); }
+        });
     });
 
     defineActionWidget("action-streams-paste-list", ["node"], function () {

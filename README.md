@@ -11,6 +11,10 @@ UX extensions for the [sq/streams](https://github.com/saqimtiaz/streams) TiddlyW
 
 Every newly-pasted node from a structure paste carries an `orig-tiddler` field pointing at its source title.
 
+## Programmatic flatten
+
+Beyond the contextmenu, the plugin exposes `$action-streams-flatten-inplace` (attrs: `node`, `format` = `tw` | `md` | `html`, default `tw`). Destructive: renders the subtree as a flat outline, appends to `node`'s text, drops `stream-list` + `stream-type`, flips `note-type: streams → text`, then deletes every descendant node. Used by `rimir/orga-apps`' Hygiene panel to freeze completed streams-notes.
+
 ## How it works
 
 Shadow override of `$:/plugins/sq/streams/contextmenu/contextmenu-template` with cascading-mode rendering. The cascade-trigger entries (Copy ▸ / Paste ▸) are wrapped in `<div class="tc-popup-keep">` so the click that flips the mode doesn't dismiss the popup — the same popup re-renders into the sub-menu in place. `plugin-priority: 2` so this override wins shadow precedence over the priority-1 streams plugin.

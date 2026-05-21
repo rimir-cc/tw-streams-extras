@@ -13,6 +13,7 @@ Adds a cascading ''Copy ▸'' / ''Paste ▸'' menu to `sq/streams`' right-click 
 * ''Paste ▸ Text-List'' — reads the clipboard, sniffs the format (TW `*` outline, Markdown indented `-`, or HTML `<ul><li>`), parses to a tree, creates matching child nodes under the target.
 * ''Lineage stamp'' — every newly-pasted stream node carries an `orig-tiddler` field pointing at its source title (omitted for clipboard pastes — there's no source tiddler to record).
 * ''Hover tooltips'' on every menu entry (including the stock streams entries — opt-in for custom contributions via `sq-contextmenu-tooltip`).
+* ''Flatten in-place'' — the `$action-streams-flatten-inplace` widget collapses a streams subtree into a flat TW/MD/HTML outline appended to the root's text, then deletes the descendant nodes. Not exposed in the contextmenu; intended for callers that want to "freeze" a streams-note into a plain text/markdown/HTML note (e.g. `rimir/orga-apps` Hygiene panel).
 
 ! Prerequisites
 
